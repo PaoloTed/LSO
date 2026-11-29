@@ -1,0 +1,374 @@
+\documentclass[10pt,a4paper,landscape]{article}
+
+% --- Pacchetti Fondamentali ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2mm, noheadfoot]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{multicol}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% --- Palette Colori Compatta ---
+\definecolor{primaryblue}{RGB}{15, 45, 95}
+\definecolor{accentblue}{RGB}{30, 95, 160}
+\definecolor{darkred}{RGB}{140, 20, 20}
+\definecolor{warningbg}{RGB}{255, 243, 243}
+\definecolor{warningborder}{RGB}{210, 60, 60}
+\definecolor{tipbg}{RGB}{242, 248, 255}
+\definecolor{tipborder}{RGB}{60, 120, 190}
+\definecolor{codebg}{RGB}{247, 248, 250}
+\definecolor{codeborder}{RGB}{215, 220, 225}
+\definecolor{codegreen}{RGB}{30, 110, 50}
+\definecolor{codepurple}{RGB}{110, 30, 140}
+
+% --- Spaziature per Riempire Tutta la Pagina (Edge-to-Edge) ---
+\setlength{\topskip}{0pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.8pt plus 1.0pt minus 0.2pt}
+\setlength{\columnsep}{3.2mm}
+\setlength{\columnseprule}{0.15pt}
+\pagestyle{empty}
+
+% Liste con spaziatura elastica
+\setlist{nosep, leftmargin=1.15em, topsep=1pt, partopsep=0pt, parsep=0pt, itemsep=0.6pt plus 0.6pt minus 0.2pt}
+
+% Tabelle
+\renewcommand{\arraystretch}{0.95}
+\setlength{\tabcolsep}{1.2pt}
+
+\hypersetup{colorlinks=true, linkcolor=primaryblue, urlcolor=primaryblue}
+
+% --- Macro Header Sezioni con Spaziatura Distribuita ---
+\newcommand{\secbox}[1]{%
+    \par\vspace{2.0pt plus 1.0pt minus 0.5pt}\noindent
+    \colorbox{primaryblue}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][l]{\strut\color{white}\textbf{\small #1}}}%
+    \par\vspace{1.0pt plus 0.5pt}%
+}
+
+% --- Stili Listings per Codice ---
+\lstdefinestyle{bashstyle}{
+    language=bash,
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{primaryblue}\bfseries,
+    commentstyle=\color{codegreen}\itshape,
+    stringstyle=\color{codepurple},
+    showstringspaces=false,
+    breaklines=true,
+    breakatwhitespace=false,
+    frame=single,
+    rulecolor=\color{codeborder},
+    framerule=0.2pt,
+    tabsize=2,
+    aboveskip=1.2pt,
+    belowskip=1.2pt,
+    xleftmargin=1pt,
+    xrightmargin=1pt,
+    morekeywords={awk, sed, sort, uniq, grep, cut, tr, ps, ls, chmod, chown, unshare, docker}
+}
+
+\lstdefinestyle{cstyle}{
+    language=C,
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{primaryblue}\bfseries,
+    commentstyle=\color{codegreen}\itshape,
+    stringstyle=\color{codepurple},
+    showstringspaces=false,
+    breaklines=true,
+    breakatwhitespace=false,
+    frame=single,
+    rulecolor=\color{codeborder},
+    framerule=0.2pt,
+    tabsize=2,
+    aboveskip=1.2pt,
+    belowskip=1.2pt,
+    xleftmargin=1pt,
+    xrightmargin=1pt,
+    morekeywords={pthread_t, pthread_mutex_t, pthread_cond_t, pid_t, ssize_t, size_t, fd_set, socklen_t}
+}
+
+\begin{document}
+\fontsize{9.5pt}{11.2pt}\selectfont
+
+\begin{multicols*}{3}
+
+% =========================================================================
+\secbox{1. PERMESSI FILE, INODE E FILESYSTEM}
+% =========================================================================
+
+\textbf{Posizioni 10 Caratteri \texttt{ls -l}}: \textbf{1}: Tipo (\texttt{-} reg, \texttt{d} dir, \texttt{l} link, \texttt{p} pipe, \texttt{s} sock) $\vert$ \textbf{2,3,4}: User (\texttt{r/-, w/-, x/s/-}) $\vert$ \textbf{5,6,7}: Group (\texttt{r/-, w/-, x/s/-}) $\vert$ \textbf{8,9,10}: Others (\texttt{r/-, w/-, x/t/-}).
+
+\begin{itemize}
+    \item \textbf{Inode}: metadati (tipo, permessi, UID/GID, size, link, blocchi; NO nome/dati).
+    \item \textbf{Hard link (\texttt{ln})}: stesso inode/FS, no dir; \textbf{Symlink (\texttt{ln -s})}: nuovo inode, punta a path (cross-FS, ok dir).
+\end{itemize}
+
+% =========================================================================
+\secbox{2. COMANDI SHELL FONDAMENTALI E FILTRI}
+% =========================================================================
+
+\begin{itemize}
+    \item \texttt{cat -n}: numera righe $\vert$ \texttt{head -n N}: prime $N$ righe $\vert$ \texttt{tail -n N}: ultime $N$ righe (\texttt{-f}: live follow).
+    \item \textbf{sort}: \texttt{-n} numerico, \texttt{-r} inverso, \texttt{-k POS} colonna chiave (es. \texttt{-k2 -nr}), \texttt{-u} unique, \texttt{-t SEP} separatore.
+    \item \textbf{uniq}: \texttt{-c} antepone conteggio, \texttt{-d} solo duplicate, \texttt{-u} solo uniche.
+\end{itemize}
+\textbf{ATTENZIONE}: \texttt{uniq} opera SOLO su righe adiacenti $\implies$ SEMPRE \textbf{\texttt{sort | uniq -c}}!
+
+\textbf{grep}: \texttt{-E} (ERE: \texttt{+}, \texttt{?}, \texttt{|}, \texttt{()} senza escape), \texttt{-v} (inverte match), \texttt{-i} (case-insensitive), \texttt{-c} (conta righe), \texttt{-n} (num riga), \texttt{-l} (solo nomi file), \texttt{-w} (parola intera).
+
+\begin{itemize}
+    \item \texttt{ps -eo user,nlwp}: Utente (\$1) e thread (\$2). Suffisso \texttt{=} toglie header.
+    \item \textbf{Stati STAT}: \texttt{R} (running), \texttt{S} (sleep interrompibile), \texttt{D} (sleep disco non interrompibile), \texttt{Z} (zombie), \texttt{T} (stopped). Modificatori: \texttt{l} (multi-thread LWP), \texttt{s} (session leader), \texttt{+} (foreground).
+    \item \textbf{Redirezioni}: \lstinline[style=bashstyle]|> f| (stdout), \lstinline[style=bashstyle]|>> f| (append), \lstinline[style=bashstyle]|< f| (stdin), \lstinline[style=bashstyle]|2> f| (stderr), \lstinline[style=bashstyle]|2>&1| (stderr su stdout), \lstinline[style=bashstyle]|&> f| (out+err su f), \lstinline[style=bashstyle]|cmd >/dev/null 2>&1| (silenzia).
+\end{itemize}
+
+% =========================================================================
+\secbox{3. AWK E SED IN BREVE}
+% =========================================================================
+
+\textbf{awk} (Sintassi: \texttt{awk 'BEGIN \{\} cond \{ act \} END \{\}' file}):
+\begin{itemize}
+    \item \textbf{Built-in}: \texttt{\$0} riga intera, \texttt{\$1..\$NF} singoli campi, \texttt{NF} n. campi riga, \texttt{NR} n. riga corr (\texttt{NR>1} salta header), \texttt{FS} separatore input (\texttt{-F:}, def. spazi/tab), \texttt{OFS} separatore output (def. spazio), \texttt{FILENAME} nome file.
+    \item \textbf{Utente (NO \$!)}: \texttt{sum += \$2}, \texttt{max = \$2}, \texttt{count[\$1]++} (array associativo: \lstinline[style=bashstyle]|for (k in count) print k, count[k]|).
+    \item \textbf{Filtri}: \texttt{\$2 \textasciitilde{} /\^{}S/}, \texttt{\$2 < 20}, \texttt{\$5 > 3000}. Post \texttt{uniq -c}: \lstinline[style=bashstyle]|awk '$1 >= 2 {print $2}'|.
+    \item \textbf{Max flusso ordinato}: \lstinline[style=bashstyle]|sort -k2 -nr | awk 'NR==1 {m=$2} $2==m {print $1}'|.
+\end{itemize}
+
+\begin{itemize}
+    \item \textbf{Assegnare output a var Bash}: \lstinline[style=bashstyle]|VAR=$(comando)| (es. \lstinline[style=bashstyle]|MAX=$(ps -eo nlwp --no-headers | sort -nr | head -1)|).
+    \item \textbf{Passare variabile Bash ad awk con -v (Regola d'Esame)}:
+\begin{lstlisting}[style=bashstyle]
+ps -eo user,nlwp | awk -v soglia="$MAX" '$2 == soglia {print $1}'
+\end{lstlisting}
+    \item \textbf{Vantaggi -v}: La variabile in awk si usa per nome (\lstinline[style=bashstyle]|soglia|) \textbf{senza \$}, preserva il tipo (numero/stringa) ed evita errori di quoting!
+    \item \textbf{Alternativa quoting}: \lstinline[style=bashstyle]|awk '$2 == '"$MAX"' {print $1}'| (fragile con spazi).
+\end{itemize}
+
+\textbf{sed} (Sintassi: \texttt{sed 's/pattern/replacement/flags'}, \texttt{g} glob, \texttt{p} print, \texttt{-n} silent, \texttt{-E} ERE):\\
+BRE: \lstinline[style=bashstyle]|sed 's/\([^)]*\)/xxx/g'| $\vert$ ERE: \lstinline[style=bashstyle]|sed -E 's/\([^)]*\)/xxx/g'| $\vert$ Del: \texttt{sed '/pattern/d'}.
+
+% =========================================================================
+\secbox{4. ESPRESSIONI REGOLARI (REGEX) CON I COMANDI}
+% =========================================================================
+
+\begin{itemize}
+    \item \lstinline[style=bashstyle]|^exp|: \textbf{Inizio riga} (es. \lstinline[style=bashstyle]|^root|, \lstinline[style=bashstyle]|^-| file reg, \lstinline[style=bashstyle]|^#| commento).
+    \item \lstinline[style=bashstyle]|exp$|: \textbf{Fine riga} (es. \lstinline[style=bashstyle]|\.sh$|, \lstinline[style=bashstyle]|\.log$|, \lstinline[style=bashstyle]|bash$|).
+    \item \lstinline[style=bashstyle]|\<exp|: \textbf{Inizio parola} (es. \lstinline[style=bashstyle]|\<int| matcha \texttt{int}, \texttt{integer} ma NO \texttt{print}).
+    \item \lstinline[style=bashstyle]|exp\>|: \textbf{Fine parola} (es. \lstinline[style=bashstyle]|ing\>| matcha \texttt{running} ma NO \texttt{single}).
+    \item \lstinline[style=bashstyle]|\<exp\>|: \textbf{Parola intera/esatta} (o \lstinline[style=bashstyle]|\bexp\b|, equivale a \lstinline[style=bashstyle]|grep -w exp|).
+    \item \lstinline[style=bashstyle]|^$|: \textbf{Riga vuota} (es. \lstinline[style=bashstyle]|grep -v '^$'| rimuove righe vuote).
+\end{itemize}
+\textbf{Quantificatori}: \texttt{.} qualunque $\vert$ \texttt{*} $\ge 0$ $\vert$ \texttt{\textbackslash+} (o \texttt{+} ERE) $\ge 1$ $\vert$ \texttt{\textbackslash?} (o \texttt{?} ERE) 0/1 $\vert$ \texttt{\textbackslash|} OR $\vert$ Intervalli: \texttt{\textbackslash{N,M\textbackslash}} (BRE) o \texttt{{N,M}} (ERE).\\
+\textbf{Classi}: \texttt{[[:digit:]]} (0-9), \texttt{[[:alpha:]]}, \texttt{[[:alnum:]]}, \texttt{[[:space:]]}, \texttt{[[:upper:]]}, \texttt{[[:lower:]]}.
+
+\textbf{Tavola Permessi \texttt{ls -l} in Regex}:
+\begin{itemize}
+    \item \textbf{File regolare}: \lstinline[style=bashstyle]|^-| $\vert$ \textbf{Owner+Group r}: \lstinline[style=bashstyle]|^-r..r| (Pos 2 e 5 hanno \texttt{r}).
+    \item \textbf{Solo owner write}: \lstinline[style=bashstyle]|^-.w..[^w]..[^w].| (Pos 3: \texttt{w}, Pos 6: no \texttt{w}, Pos 9: no \texttt{w}).
+    \item \textbf{Group r, others no w}: \lstinline[style=bashstyle]|^-...r...[^w]| (Pos 5: \texttt{r}, Pos 9: non \texttt{w}).
+    \item \textbf{All exec}: \lstinline[style=bashstyle]|^-..x..x..x| (Pos 4, 7, 10 hanno \texttt{x}).
+    \item \textbf{Estensione a fine riga}: \lstinline[style=bashstyle]|\.sh$|, \lstinline[style=bashstyle]|\.log$|, \lstinline[style=bashstyle]|\.txt$|.
+\end{itemize}
+
+% =========================================================================
+\secbox{5. BASH SCRIPTING (\#!/bin/bash)}
+% =========================================================================
+
+\begin{itemize}
+    \item \textbf{Shebang}: \lstinline[style=bashstyle]|#!/bin/bash| $\vert$ \textbf{Assegnamento}: \lstinline[style=bashstyle]|VAR="val"| (\textbf{NO SPAZI}).
+    \item \textbf{Variabili}: \texttt{\$0} nome, \texttt{\$1..\$9, \$\{10\}} args, \texttt{\$\#} n. args, \texttt{"\$@"} lista quotata, \texttt{"\$*"} stringa unita, \texttt{\$?} exit status (0 succ), \texttt{\$\$} PID.
+    \item \textbf{Test [ ... ]}: Num: \texttt{-eq, -ne, -lt, -le, -gt, -ge} $\vert$ Str: \texttt{=, !=, -z} (vuota), \texttt{-n} (non vuota) $\vert$ File: \texttt{-f} (reg), \texttt{-d} (dir), \texttt{-e} (esiste), \texttt{-r, -w, -x}, \texttt{-s} (size $>0$).
+\end{itemize}
+\begin{lstlisting}[style=bashstyle]
+if [ "$#" -lt 1 ]; then echo "Uso: $0 <N>" >&2; exit 1; fi
+ps -eo pid,nlwp,comm | sort -k2 -nr | head -n "$1"
+\end{lstlisting}
+
+% =========================================================================
+\secbox{6. SYSTEM CALL I/O IN C (<fcntl.h>, <unistd.h>)}
+% =========================================================================
+
+\textbf{Prototipi}: \lstinline[style=cstyle]|int open(path, flags[, mode]);| $\vert$ \lstinline[style=cstyle]|ssize_t read(fd, buf, count);| $\vert$ \lstinline[style=cstyle]|ssize_t write(fd, buf, count);| $\vert$ \lstinline[style=cstyle]|int close(fd);| $\vert$ \lstinline[style=cstyle]|int dup2(oldfd, newfd);|
+\begin{itemize}
+    \item \textbf{open}: uno tra \lstinline[style=cstyle]|O_RDONLY, O_WRONLY, O_RDWR|; in OR con \lstinline[style=cstyle]|O_CREAT| (richiede \texttt{mode} ottale es. \lstinline[style=cstyle]|0644|), \lstinline[style=cstyle]|O_TRUNC|, \lstinline[style=cstyle]|O_APPEND|. Ritorna fd $\ge 0$ o $-1$.
+    \item \textbf{read}: $>0$ byte letti, $\mathbf{== 0}$ \textbf{EOF}, $-1$ errore. Stringa C: \lstinline[style=cstyle]|buf[n] = '\0';|.
+    \item \textbf{dup2(oldfd, newfd)}: duplica \texttt{oldfd} su \texttt{newfd} (chiudendo \texttt{newfd} se aperto). Redirezione pipe a stdout: \lstinline[style=cstyle]|dup2(p[1], 1); close(p[1]); close(p[0]); execvp(...);|.
+\end{itemize}
+
+% =========================================================================
+\secbox{7. PROCESSI, CICLO DI VITA E CONTROLLO}
+% =========================================================================
+
+\textbf{fork()}: Clona processo via COW. Ritorno: $\mathbf{0}$ nel figlio, $\mathbf{PID > 0}$ nel padre, $\mathbf{-1}$ err.
+\begin{itemize}
+    \item \textbf{Zombie} (\texttt{<defunct>}, stato Z): figlio terminato ma padre \textbf{non fa wait()}; occupa solo voce \texttt{task\_struct} e PID. Fix: \lstinline[style=cstyle]|wait(NULL)| o \lstinline[style=cstyle]|signal(SIGCHLD, SIG_IGN);|.
+    \item \textbf{Orfano}: padre termina \textbf{prima} del figlio. \textbf{Adottato da PID 1} (\texttt{init/systemd}) o subreaper (fisiologico, PID 1 fa periodicamente wait).
+    \item \textbf{\_exit(0) vs exit(0)}: \lstinline[style=cstyle]|exit()| svuota buffer stdio e chiama \lstinline[style=cstyle]|atexit()|. \lstinline[style=cstyle]|_exit()| è syscall diretta senza flush stdio (usare nel figlio se exec fallisce).
+    \item \textbf{wait() / waitpid()}: \lstinline[style=cstyle]|wait(&s)| blocca; \lstinline[style=cstyle]|waitpid(pid, &s, WNOHANG)| non blocca. Macro: \lstinline[style=cstyle]|WIFEXITED(s)|, \lstinline[style=cstyle]|WEXITSTATUS(s)| (0-255). Nel figlio senza figli fallisce con \lstinline[style=cstyle]|ECHILD| ($\implies$ eseguire solo in \lstinline[style=cstyle]|if (pid > 0)|).
+\end{itemize}
+
+% =========================================================================
+\secbox{8. SEGNALI E GESTIONE DI SIGPIPE}
+% =========================================================================
+
+\begin{itemize}
+    \item \textbf{Causa SIGPIPE}: Scrittura su pipe/socket con \textbf{tutti i reader chiusi} (\lstinline[style=cstyle]|EPIPE|). Default: \textbf{terminazione immediata del processo}.
+    \item \textbf{Gestione}: \lstinline[style=cstyle]|signal(SIGPIPE, SIG_IGN);| $\implies$ \lstinline[style=cstyle]|write()| ritorna $-1$ con \lstinline[style=cstyle]|errno = EPIPE| (gestibile da codice); oppure con handler \lstinline[style=cstyle]|signal(SIGPIPE, handler);|.
+    \item \textbf{EINTR}: Chiamata lenta interrotta da segnale torna $-1$ con \lstinline[style=cstyle]|errno == EINTR|.
+\end{itemize}
+
+% =========================================================================
+\secbox{9. THREAD E PTHREAD (<pthread.h>, gcc -pthread)}
+% =========================================================================
+
+\lstinline[style=cstyle]|pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;| $\vert$ \lstinline[style=cstyle]|pthread_cond_t c = PTHREAD_COND_INITIALIZER;|\\
+\textbf{cond\_wait e while}: rilascia atomicamente \lstinline[style=cstyle]|m| e sospende su \lstinline[style=cstyle]|c|; al risveglio, \textbf{riacquisisce \lstinline[style=cstyle]|m|}. SEMPRE in un while (\lstinline[style=cstyle]|while (!cond) pthread_cond_wait(&c, &m);|) per \emph{Spurious Wakeup} e corsa alla risorsa.\\
+\textbf{signal vs broadcast}: \lstinline[style=cstyle]|cond_signal| sveglia 1 thread; \lstinline[style=cstyle]|cond_broadcast| sveglia tutti.
+\begin{lstlisting}[style=cstyle]
+int dentro = 0; pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER; pthread_cond_t c = PTHREAD_COND_INITIALIZER;
+void inizio(void) {
+    pthread_mutex_lock(&m);
+    while (dentro >= 3) pthread_cond_wait(&c, &m);
+    dentro++; pthread_mutex_unlock(&m);
+}
+void fine(void) {
+    pthread_mutex_lock(&m);
+    dentro--; pthread_cond_signal(&c); pthread_mutex_unlock(&m);
+}
+\end{lstlisting}
+\textbf{Conteggio}: Processi = $1 + \text{fork}$. Thread: Padre = $1 + N$; Figlio = 1 (main).\\
+\textbf{Bug-Hunting (\_ERR.c)}: 1) \textbf{Doppio Lock} $\implies$ Self-Deadlock. 2) \textbf{Lock Inversion} $\implies$ Deadlock circolare. 3) \textbf{Join sotto Lock} $\implies$ Deadlock (rilasciare lock prima di join). 4) \textbf{Spurious Wakeup} $\implies$ usare \lstinline[style=cstyle]|while| non \lstinline[style=cstyle]|if|.
+
+% =========================================================================
+\secbox{10. PIPE E I/O MULTIPLEXING CON select()}
+% =========================================================================
+
+\textbf{Pipe}: \lstinline[style=cstyle]|int p[2]; pipe(p);| $\implies$ \lstinline[style=cstyle]|p[0]| = READ, \lstinline[style=cstyle]|p[1]| = WRITE. Writer: \lstinline[style=cstyle]|close(p[0]);|. Reader: \lstinline[style=cstyle]|close(p[1]);|.\\
+\textbf{EOF}: \lstinline[style=cstyle]|read(p[0])| torna $\mathbf{0}$ \textbf{SOLO se TUTTI i \lstinline[style=cstyle]|p[1]| sono chiusi}.\\
+\textbf{select()}: \lstinline[style=cstyle]|select(nfds, &rfds, &wfds, &efds, &timeout)| con $\mathbf{nfds = \max(\text{fd}) + 1}$. Sovrascrive le maschere (rifare \lstinline[style=cstyle]|FD_ZERO| e \lstinline[style=cstyle]|FD_SET| a ogni giro). EOF rende fd PRONTO in lettura (read torna 0 $\implies$ chiudere fd per evitare loop 100\% CPU).\\
+\textbf{3 select consecutive su Pipe}: Figlio scrive 3 byte (\lstinline[style=cstyle]|"XYZ"|), chiude \lstinline[style=cstyle]|p[1]| ed esce. 1\textsuperscript{a} select: attende $\to$ read legge 2 byte $\implies \mathbf{n1 = 2}$ (\lstinline[style=cstyle]|"XY"|). 2\textsuperscript{a} select: \textbf{non blocca} (1 byte residuo) $\implies \mathbf{n2 = 1}$ (\lstinline[style=cstyle]|"Z"|). 3\textsuperscript{a} select: \textbf{non blocca}! EOF rende pronto $\to$ read torna $\mathbf{n3 = 0}$ (EOF).
+\begin{lstlisting}[style=cstyle]
+char buf[64];
+while (1) {
+    fd_set rfds; FD_ZERO(&rfds); FD_SET(0, &rfds); FD_SET(pfd, &rfds);
+    select((pfd > 0 ? pfd : 0) + 1, &rfds, NULL, NULL, NULL);
+    if (FD_ISSET(0, &rfds)) {
+        int n = read(0, buf, sizeof(buf)-1);
+        if (n > 0) { buf[n]='\0'; printf("[STDIN] %s", buf); }
+    }
+    if (FD_ISSET(pfd, &rfds)) {
+        int n = read(pfd, buf, sizeof(buf)-1);
+        if (n == 0) { printf("EOF.\n"); break; }
+        buf[n]='\0'; printf("[PIPE] %s", buf);
+    }
+}
+\end{lstlisting}
+
+% =========================================================================
+\secbox{11. SOCKET UDP: sendto E recvfrom (<sys/socket.h>, <netinet/in.h>)}
+% =========================================================================
+
+\lstinline[style=cstyle]|ssize_t sendto(int fd, const void *buf, size_t len, int f, const struct sockaddr *dst, socklen_t dlen);|\\
+\lstinline[style=cstyle]|ssize_t recvfrom(int fd, void *buf, size_t len, int f, struct sockaddr *src, socklen_t *slen);|
+\begin{lstlisting}[style=cstyle]
+struct sockaddr_in dest;
+memset(&dest, 0, sizeof(dest));
+dest.sin_family = AF_INET;
+dest.sin_port = htons(8080);
+inet_pton(AF_INET, "127.0.0.1", &dest.sin_addr);
+
+sendto(sockfd, "CIAO", 4, 0, (struct sockaddr *)&dest, sizeof(dest));
+
+char buf[128];
+struct sockaddr_in src;
+socklen_t src_len = sizeof(src);
+
+ssize_t n = recvfrom(sockfd, buf, sizeof(buf)-1, 0,
+                     (struct sockaddr *)&src, &src_len);
+if (n > 0) buf[n] = '\0';
+\end{lstlisting}
+\begin{itemize}
+    \item \textbf{Casting}: entrambi richiedono \lstinline[style=cstyle]|(struct sockaddr *)&addr|.
+    \item \textbf{Differenza chiave}: \texttt{sendto} accetta \lstinline[style=cstyle]|sizeof(dest)| per valore; \texttt{recvfrom} richiede \textbf{\lstinline[style=cstyle]|&src_len| per indirizzo} (il kernel ci scrive la dimensione effettiva del mittente)!
+    \item \textbf{TCP vs UDP}: TCP connesso (\texttt{SOCK\_STREAM}, stream affidabile). UDP connectionless (\texttt{SOCK\_DGRAM}, datagrammi).
+\end{itemize}
+
+% =========================================================================
+\secbox{12. DOCKER, CONTAINER, NAMESPACE E CGROUPS}
+% =========================================================================
+
+\textbf{Le 6 Domande Canoniche d'Esame}:
+\begin{enumerate}
+    \item \textbf{PID di bash nel container}: Ha \textbf{PID = 1}. \textbf{PID Namespace} (\lstinline[style=cstyle]|CLONE_NEWPID|): numerazione isolata riparte da 1; bash è init locale. Sull'host ha normale PID.
+    \item \textbf{Output di hostname}: ID o nome container (\lstinline[style=bashstyle]|--hostname|). Isolato da \textbf{UTS Namespace} (\lstinline[style=cstyle]|CLONE_NEWUTS|); non tocca l'host.
+    \item \textbf{Dove finisce file creato}: Scritto nella \textbf{\texttt{upperdir}} (R/W effimero) di \textbf{OverlayFS}. Non visibile su host per \textbf{Mount Namespace} (\lstinline[style=cstyle]|CLONE_NEWNS|).
+    \item \textbf{File visibile in 2° container?}: \textbf{NO, ASSOLUTAMENTE NO}. Condividono la \texttt{lowerdir} (read-only), ma ogni container ha \texttt{upperdir} privata e vuota. Servono \textbf{Volumi} (\lstinline[style=bashstyle]|-v|) per condividere.
+    \item \textbf{Morte PID 1}: Container \textbf{termina subito} (\emph{Exited}). In Linux la morte di PID 1 invia \lstinline[style=cstyle]|SIGKILL| a tutti i processi e distrugge il namespace.
+    \item \textbf{OverlayFS e CoW}: \texttt{lowerdir} (immagini read-only), \texttt{upperdir} (container R/W), \texttt{merged} (vista unificata). \emph{CoW}: modifica copia file da lower a upper; cancellazione crea file \emph{whiteout} in upper.
+    \item \textbf{CMD vs ENTRYPOINT}: \texttt{ENTRYPOINT} fissa il comando eseguibile; \texttt{CMD} fornisce gli argomenti di default sovrascrivibili da CLI.
+\end{enumerate}
+
+\textbf{Limitare Risorse con Cgroups (RAM e CPU)}:
+\begin{itemize}
+    \item \textbf{RAM}: \lstinline[style=bashstyle]|-m 512m| (max RAM fisica), \lstinline[style=bashstyle]|--memory-swap="1g"| (RAM + Swap; -1 disabilita swap), \lstinline[style=bashstyle]|--memory-reservation="256m"| (soft-limit).
+    \item \textbf{CPU}: \lstinline[style=bashstyle]|--cpus="1.5"| (quota max core), \lstinline[style=bashstyle]|--cpuset-cpus="0,1"| (core fissati 0 e 1), \lstinline[style=bashstyle]|--cpu-shares=512| (priorità relativa vs 1024).
+    \item \emph{Esempio}: \lstinline[style=bashstyle]|docker run -d --name c1 -m 512m --cpus="1.0" ubuntu|
+\end{itemize}
+
+\textbf{Comandi Base e Namespace}:
+\begin{itemize}
+    \item \textbf{Avvio}: \lstinline[style=bashstyle]|docker run -d -it --name c1 -p 8080:80 -v /h:/c --rm img cmd| (flag: \texttt{-d} detach, \texttt{-it} tty, \texttt{-p} porte host:cont, \texttt{-v} volume, \texttt{--rm} cancella all'uscita).
+    \item \textbf{Stato e Log}: \lstinline[style=bashstyle]|docker ps| (attivi), \lstinline[style=bashstyle]|docker ps -a| (tutti), \lstinline[style=bashstyle]|docker logs -f c1|, \lstinline[style=bashstyle]|docker inspect c1| (JSON).
+    \item \textbf{Namespace host}: \lstinline[style=bashstyle]|sudo unshare --pid --fork --mount-proc bash| (PID 1 locale).
+\end{itemize}
+
+% =========================================================================
+\secbox{13. I 5 ARCHETIPI D'ESAME RISOLTI (PROF. FINZI)}
+% =========================================================================
+
+\textbf{Archetipo 1: Pipeline ps, awk, sort, uniq (Compito A/B)}\\
+Utenti con almeno $K$ processi con proprietà $X$ avviati da $< T$ sec.
+\begin{lstlisting}[style=bashstyle]
+ps -eo user,colonna_x,etimes |
+  awk 'NR>1 && $2 ~ /^S/ && $3 < 90 {print $1}' |
+  sort | uniq -c | awk '$1 >= 2 {print $2}'
+\end{lstlisting}
+
+\textbf{Archetipo 2: Filtri su ls -l (Compito A/B)}\\
+File regolari, estensione \texttt{.log}, size $> 3000$, gruppo read, others no write.
+\begin{lstlisting}[style=bashstyle]
+ls -l | awk '/^-...r...[^w]/ && $5 > 3000 && $9 ~ /\.log$/ {print $9}'
+ls -l | grep '^-...r...[^w]' | awk '$5 > 3000 && $9 ~ /\.log$/ {print $9}'
+\end{lstlisting}
+
+\textbf{Archetipo 3: Traccia C Concorrente (Compito A/B)}\\
+\lstinline[style=cstyle]|pid = fork();| Padre esegue 2 worker con mutex/cond; \lstinline[style=cstyle]|wait(NULL)| a fine blocco; \lstinline[style=cstyle]|printf("%d %d", x, y);|.
+\begin{itemize}
+    \item \textbf{Processi}: 2 (Padre + 1 Figlio). \textbf{Thread}: Padre ha 3 thread ($1 \text{ main} + 2 \text{ worker}$); Figlio ha 1 solo thread (main). Totale = 4 thread.
+    \item \textbf{Anomalia}: \lstinline[style=cstyle]|wait(NULL)| eseguita dal Figlio fallisce con \lstinline[style=cstyle]|ECHILD|. Correggere spostandola in \lstinline[style=cstyle]|if (pid > 0)|.
+    \item \textbf{Stampa}: Figlio stampa prima (non fa thread, stampa valori del suo ramo). Padre stampa dopo join e wait.
+\end{itemize}
+
+\textbf{Archetipo 4: Pipe, Select ed EOF (Compito B)}
+\begin{itemize}
+    \item Select non blocca se dati pendenti o EOF (tutti i writer chiusi $\to$ fd pronto).
+    \item Read torna $>0$ su dati, torna $0$ su EOF.
+    \item Rischio SIGPIPE: se il reader chiude e il writer scrive $\to$ \lstinline[style=cstyle]|signal(SIGPIPE, SIG_IGN);|.
+\end{itemize}
+
+\textbf{Archetipo 5: Domanda Docker / OverlayFS}\\
+1) PID 1 via PID Namespace; 2) Hostname via UTS Namespace; 3) File scritti in Upperdir (Mount Namespace); 4) 2° container non vede file perché Upperdir è privata e isolata (servono Volumi \lstinline[style=bashstyle]|-v|); 5) Morte PID 1 arresta il container.
+
+\end{multicols*}
+
+\end{document}
