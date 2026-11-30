@@ -248,6 +248,73 @@ sequenceDiagram
 - **Pattern `send_all` / `recv_all` (§17.14):** poiché TCP è *byte-stream* (diversamente da UDP che è *record-oriented*, §17.10), `ricevi_dati()` e `invia_dati()` iterano finché `rimanenti > 0` gestendo *short read*, *short write*, `EINTR` (Metodo B, §19.1) e rilevando EOF (`read() == 0`, §19.2).
 - **Flag `MSG_DONTWAIT` (§17.7 `#L4729`, Relazione pag. 9):** rende non bloccante **la singola `send()`** senza impostare `O_NONBLOCK` sull'intero descrittore tramite `fcntl()` (§17.13), che altrimenti avrebbe reso non bloccante anche `read()` in `client_handler`. Come esplicitato a **pag. 9 della Relazione**, se il buffer TCP è pieno, `invia_dati()` restituisce `-1` anche se ha già inviato una parte del messaggio.
 
+#### Guida Dettagliata ai Flussi di Comunicazione (Client $\leftrightarrow$ Server)
+
+##### Catalogo Messaggi: Client → Server
+
+| Tipo | Codice | Campi valorizzati | Trigger lato Client |
+| :--- | :---: | :--- | :--- |
+| `MSG_ACCESSO` | `1` | `nickname`, `password` | Menu iniziale → `1. Accedi` |
+| `MSG_REGISTRAZIONE` | `5` | `nickname`, `password` | Menu iniziale → `2. Registrati` |
+| `MSG_MOVIMENTO` | `2` | `direzione` (`'w'`/`'a'`/`'s'`/`'d'`) | In partita, input tastiera (solo se `uscito == 0`) |
+| `MSG_RICHIEDI_LISTA` | `3` | *(nessuno)* | In partita, comando `l` (solo se `uscito == 0`) |
+| `MSG_ESCI` | `4` | *(nessuno)* | Menu gioco (`2. Esci`), comando `q`, `EOF`, `SIGINT` (`Ctrl+C`) o `SIGTERM` |
+
+*(Nota: il comando `h` viene gestito esclusivamente in locale dal client e non genera traffico di rete.)*
+
+##### Catalogo Messaggi: Server → Client
+
+| Tipo | Codice | Campi valorizzati | Trigger lato Server |
+| :--- | :---: | :--- | :--- |
+| `MSG_OK` | `10` | *(nessuno)* | Login o registrazione riusciti (inviato dentro `aggiungi_giocatore()` sotto `partita.mutex`) |
+| `MSG_ERRORE` | `11` | `testo` | Autenticazione/registrazione fallita (seguito da chiusura immediata della socket) |
+| `MSG_MAPPA_LOCALE` | `12` | `riga`, `colonna`, `punteggio`, `mappa_locale[5][5]`, `testo` (opz.) | Risposta a ogni `MSG_MOVIMENTO` valido/non valido |
+| `MSG_MAPPA_GLOBALE` | `13` | `riga`, `colonna`, `punteggio`, `mappa_locale[5][5]`, `mappa_globale[21][41]` | Subito dopo `MSG_OK` (mappa iniziale) e in broadcast periodico ogni `intervallo` secondi |
+| `MSG_LISTA` | `14` | `num_giocatori` + array contiguo `InfoGiocatore[num_giocatori]` | Risposta a `MSG_RICHIEDI_LISTA` |
+| `MSG_FINE_PARTITA` | `15` | `nickname`, `punteggio` (vuoti se nessun vincitore) | Broadcast a tutti i giocatori `attivo == 1` alla conclusione della partita |
+
+##### Tutti i 7 Flussi Passo-Passo
+
+1. **Connessione e Autenticazione / Registrazione** ([client.c:59-170](../../Progetto/labirinto/client/client.c#L59-L170), [server.c:55-103](../../Progetto/labirinto/server/server.c#L55-L103), [game.c:57-296](../../Progetto/labirinto/server/game.c#L57-L296)):
+   - Il client esegue `connect()`; il server esegue `accept()` e avvia un thread `client_handler` detached.
+   - Se nel menu iniziale l'utente sceglie `3. Esci`, il client chiude `sock_fd` senza inviare nulla; sul server `ricevi_messaggio()` ritorna `0` e il thread termina chiudendo il descrittore.
+   - Altrimenti il client invia `MSG_ACCESSO` o `MSG_REGISTRAZIONE` con `nickname` e `password`.
+   - Se il tipo è inatteso il server chiude subito; se `nickname` o `password` sono vuoti risponde `MSG_ERRORE` (`"Nickname o password non validi."`) e chiude.
+   - `aggiungi_giocatore()` valida credenziali/stato e, in caso negativo, fa inviare al server `MSG_ERRORE` + `close(client_fd)` con uno dei messaggi: `-1` (*"La partita e' gia' terminata."*), `-2` (*"Nickname gia' connesso."*), `-4` (*"Password errata."*), `-5` (*"Utente non registrato."*), `-6` (*"Nickname gia' registrato."*), `-3`/default (*"Errore interno del server."*).
+   - In caso positivo, sotto `partita.mutex` (prima che `timer_thread` possa inviare mappe), il server spawna il giocatore in una cella libera senza oggetti e invia `MSG_OK`.
+
+2. **Menu Gioco e Mappa Iniziale** ([server.c:105-106](../../Progetto/labirinto/server/server.c#L105-L106), [game.c:451-482](../../Progetto/labirinto/server/game.c#L451-L482), [client.c:172-216](../../Progetto/labirinto/client/client.c#L172-L216)):
+   - **Server → Client**: subito dopo `aggiungi_giocatore()`, senza attendere conferme ulteriori, il server invia `MSG_MAPPA_GLOBALE` (con `mappa_globale`, `mappa_locale`, `riga`, `colonna`, `punteggio`) ed entra nel ciclo `while (ricevi_messaggio(...))`.
+   - **Client**: dopo `MSG_OK` mostra il Menu Gioco (`1. Gioca` / `2. Esci`). Se l'utente sceglie `2. Esci`, invia `MSG_ESCI`, chiude `sock_fd` e termina; se sceglie `1. Gioca`, legge dal buffer TCP la `MSG_MAPPA_GLOBALE` già arrivata, stampa mappa globale, vista locale e comandi, ed entra nel loop `select()`.
+
+3. **Movimento del Giocatore (`w`, `a`, `s`, `d`)** ([client.c:261-307](../../Progetto/labirinto/client/client.c#L261-L307), [game.c:320-449](../../Progetto/labirinto/server/game.c#L320-L449)):
+   - **Client → Server**: invia `MSG_MOVIMENTO` con `direzione`.
+   - **Server** (`muovi_giocatore()`): se il giocatore è inattivo, già uscito o la partita è finita, ignora il comando senza rispondere. Altrimenti:
+     - *Muro o direzione non valida*: posizione invariata → `MSG_MAPPA_LOCALE` con `testo = "Sei andato verso un muro, prova un'altra direzione."`.
+     - *Cella libera (`.`)*: aggiorna posizione e scopre finestra 5×5 (`scopri_dintorni()`) → `MSG_MAPPA_LOCALE` con `testo` vuoto.
+     - *Oggetto (`O`)*: rimuove oggetto, `punteggio++` → `MSG_MAPPA_LOCALE` con `testo = "Hai raccolto un oggetto! (+1 punto)"`.
+     - *Uscita (`E`)*: imposta `uscito = 1` → `MSG_MAPPA_LOCALE` con `testo = "Hai raggiunto l'uscita!"`. Se `tutti_usciti()` è vero, chiama `termina_partita()` e invia `MSG_FINE_PARTITA` in broadcast.
+   - **Client**: aggiorna `punteggio_giocatore`; se `strcmp(msg.testo, "Hai raggiunto l'uscita!") == 0`, imposta `uscito = 1`, mostra la schermata di attesa e ignora ogni input tranne `q`. Altrimenti ridisegna vista locale, avviso e comandi.
+
+4. **Richiesta Lista Giocatori (`l`)** ([client.c:266-268,323-348](../../Progetto/labirinto/client/client.c#L323-L348), [game.c:484-527](../../Progetto/labirinto/server/game.c#L484-L527)):
+   - **Client → Server**: invia `MSG_RICHIEDI_LISTA`.
+   - **Server → Client**: conta i giocatori `attivo == 1`, alloca `MessaggioLista` (`sizeof(Messaggio) + totale * sizeof(InfoGiocatore)`), imposta `msg.tipo = MSG_LISTA` e `msg.num_giocatori = totale`, riempie `lista[]` (`nickname`, `punteggio`, `uscito`) e invia tutto in un'unica `invia_dati()`.
+   - **Client**: legge l'header con `ricevi_messaggio()`; se `num_giocatori > 0`, alloca `num_giocatori * sizeof(InfoGiocatore)` byte, legge il payload con `ricevi_dati()`, stampa la lista (se `!uscito`) e libera la memoria.
+
+5. **Broadcast Periodico Mappa Globale (Asincrono)** ([server.c:155-158](../../Progetto/labirinto/server/server.c#L155-L158), [game.c:529-537](../../Progetto/labirinto/server/game.c#L529-L537), [client.c:309-321](../../Progetto/labirinto/client/client.c#L309-L321)):
+   - Ogni `intervallo` secondi (default `20`), `timer_thread` chiama `broadcast_mappe_globali()`, che invia `MSG_MAPPA_GLOBALE` (con la propria *fog of war* personalizzata) a ogni giocatore attivo.
+   - Sul client, `select()` risveglia la lettura da `sock_fd`: se `uscito == 0`, mostra la mappa globale, attende 1 secondo (`sleep(1)`) e ripristina vista locale e comandi; se `uscito == 1`, mantiene la schermata di attesa.
+
+6. **Disconnessione Volontaria o Improvvisa** ([client.c:19-22,375-381](../../Progetto/labirinto/client/client.c#L375-L381), [server.c:114-120](../../Progetto/labirinto/server/server.c#L114-L120), [game.c:298-318](../../Progetto/labirinto/server/game.c#L298-L318)):
+   - **Volontaria** (`q`, `EOF`, `SIGINT`/`SIGTERM`): il client esce dal loop `while (loop)`, invia `MSG_ESCI` e chiude `sock_fd`.
+   - **Improvvisa** (crash/rete): sul server `ricevi_messaggio()` ritorna `<= 0`.
+   - In entrambi i casi `client_handler` esce dal ciclo e chiama `rimuovi_giocatore()`: imposta `attivo = 0`, chiude `fd` e controlla `tutti_usciti()`. Se tutti i giocatori attivi rimasti sono usciti (o non c'è più nessuno dentro) e `!partita_finita`, termina la partita e invia `MSG_FINE_PARTITA` in broadcast.
+
+7. **Fine Partita (Broadcast Server → Client)** ([server.c:139-152](../../Progetto/labirinto/server/server.c#L139-L152), [game.c:128-185,539-568](../../Progetto/labirinto/server/game.c#L539-L568), [client.c:355-368](../../Progetto/labirinto/client/client.c#L355-L368)):
+   - **Trigger**: (a) scadenza `timeout` (default `180` s) in `timer_thread`; (b) ultimo giocatore attivo raggiunge `E` in `muovi_giocatore()`; (c) disconnessione dell'ultimo giocatore ancora dentro in `rimuovi_giocatore()`.
+   - `termina_partita()` è idempotente e calcola il vincitore con `trova_vincitore()` (unico uscito → vince lui; più usciti → punteggio massimo tra gli usciti; nessuno uscito → punteggio massimo tra tutti i partecipanti).
+   - `broadcast_fine_partita()` invia `MSG_FINE_PARTITA` (`nickname` e `punteggio` del vincitore, oppure `nickname` vuoto se nessun vincitore) a tutti i giocatori `attivo == 1`. Il client stampa il verdetto, attende `INVIO`, chiude `sock_fd` e termina con `0`.
+
 ### 5.4 Strutture Dati, Generazione del Labirinto (Binary Tree Maze), Fog of War e Regole
 
 > **Riferimenti:** Relazione PDF pag. 10–13 (§4.2–4.4)
